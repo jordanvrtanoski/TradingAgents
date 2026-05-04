@@ -117,7 +117,15 @@ _PROVIDER_CONFIG = {
     "glm": ("https://api.z.ai/api/paas/v4/", "ZHIPU_API_KEY"),
     "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
     "ollama": ("http://localhost:11434/v1", None),
+    # vLLM has no canonical default base URL — user must supply via
+    # backend_url (sourced from VLLM_BASE_URL in the CLI).
+    "vllm": (None, "VLLM_API_KEY"),
 }
+
+# Self-hosted OpenAI-compatible servers don't require a real API key but
+# langchain-openai still requires the field to be set. These per-provider
+# placeholders are sent only when no env var is configured.
+_DUMMY_API_KEYS = {"ollama": "ollama", "vllm": "EMPTY"}
 
 
 class OpenAIClient(BaseLLMClient):
@@ -150,12 +158,11 @@ class OpenAIClient(BaseLLMClient):
         if self.provider in _PROVIDER_CONFIG:
             default_base, api_key_env = _PROVIDER_CONFIG[self.provider]
             llm_kwargs["base_url"] = self.base_url or default_base
-            if api_key_env:
-                api_key = os.environ.get(api_key_env)
-                if api_key:
-                    llm_kwargs["api_key"] = api_key
-            else:
-                llm_kwargs["api_key"] = "ollama"
+            api_key = os.environ.get(api_key_env) if api_key_env else None
+            if api_key:
+                llm_kwargs["api_key"] = api_key
+            elif self.provider in _DUMMY_API_KEYS:
+                llm_kwargs["api_key"] = _DUMMY_API_KEYS[self.provider]
         elif self.base_url:
             llm_kwargs["base_url"] = self.base_url
 

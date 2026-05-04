@@ -1,3 +1,4 @@
+import os
 import questionary
 from typing import List, Optional, Tuple, Dict
 
@@ -193,6 +194,19 @@ def _select_model(provider: str, mode: str) -> str:
             validate=lambda x: len(x.strip()) > 0 or "Please enter a deployment name.",
         ).ask().strip()
 
+    if provider.lower() == "vllm":
+        # vLLM serves whatever model the operator loaded; there is no
+        # fixed catalog. When VLLM_MODEL is set, use it directly for both
+        # quick and deep selections so a single .env can drive the run
+        # without any interactive prompt.
+        env_model = os.getenv("VLLM_MODEL", "").strip()
+        if env_model:
+            return env_model
+        return questionary.text(
+            f"Enter vLLM served-model name ({mode}-thinking):",
+            validate=lambda x: len(x.strip()) > 0 or "Please enter a model name.",
+        ).ask().strip()
+
     choice = questionary.select(
         f"Select Your [{mode.title()}-Thinking LLM Engine]:",
         choices=[
@@ -242,6 +256,7 @@ def select_llm_provider() -> tuple[str, str | None]:
         ("OpenRouter", "openrouter", "https://openrouter.ai/api/v1"),
         ("Azure OpenAI", "azure", None),
         ("Ollama", "ollama", "http://localhost:11434/v1"),
+        ("vLLM", "vllm", os.getenv("VLLM_BASE_URL")),
     ]
 
     choice = questionary.select(
